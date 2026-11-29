@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dental Hygiene Timer</title>
+<style>
+  :root {
+    --bg: #212121;
+    --panel: #2b2b2b;
+    --panel-2: #333;
+    --text: #dcdcdc;
+    --text-light: #ababab;
+    --border: #4a4a4a;
+    --accent: #ffb300;
+    --accent-hover: #ffe099;
+    --scaling: #f06292;
+    --rads: #4fc3f7;
+    --dentist: #81c784;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 1.25rem clamp(0.75rem, 3vw, 2rem) 2.5rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .wrap { max-width: 62rem; margin: 0 auto; }
+
+  h1 {
+    margin: 0 0 1.25rem;
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  h1::before {
+    content: "";
+    width: 0.65rem;
+    height: 1.4em;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+
+  /* ---------- clock ---------- */
+  .clockbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding: 0.9rem 1.1rem;
+    margin-bottom: 1rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .clockbar .label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-light);
+  }
+
+  .clockbar .value {
+    font-family: var(--mono);
+    font-size: clamp(1.05rem, 3.5vw, 1.35rem);
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    line-height: 1.15;
+  }
+
+  .clockbar .value.small {
+    color: var(--text);
+  }
+
+  .clockbar .value.appointment {
+    white-space: nowrap;
+  }
+
+  /* ---------- buttons ---------- */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .controls button {
+    appearance: none;
+    border: 1px solid var(--border);
+    border-top-width: 4px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    font-size: clamp(0.95rem, 2.2vw, 1.1rem);
+    padding: 1rem 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.15s, transform 0.08s, border-color 0.15s;
+    min-height: 3.6rem;
+  }
+
+  .controls button:hover:not(:disabled) { background: #3d3d3d; }
+  .controls button:active:not(:disabled) { transform: translateY(1px); }
+  .controls button:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+
+  #btn-scaling { border-top-color: var(--scaling); }
+  #btn-rads    { border-top-color: var(--rads); }
+  #btn-dentist { border-top-color: var(--dentist); }
+
+  #btn-end { border-top-color: #e57373; }
+  #btn-end.reset-mode { border-top-color: var(--accent); color: var(--accent); }
+
+  .controls button.active {
+    background: #3a3a3a;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+
+  .controls button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  /* ---------- layout ---------- */
+  .panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  @media (max-width: 760px) {
+    .panels { grid-template-columns: minmax(0, 1fr); }
+    .controls { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.1rem;
+  }
+
+  .card h2 {
+    margin: 0 0 0.9rem;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-light);
+    font-weight: 600;
+  }
+
+  /* ---------- pie ---------- */
+  .pie-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+
+  .pie {
+    position: relative;
+    width: min(15rem, 70vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #262626;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .pie::after {
+    content: "";
+    position: absolute;
+    inset: 27%;
+    border-radius: 50%;
+    background: var(--panel);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .pie-center {
+    position: absolute;
+    inset: 27%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.25rem;
+  }
+
+  .pie-center .t {
+    font-family: var(--mono);
+    font-size: clamp(0.95rem, 3.2vw, 1.2rem);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pie-center .s {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-light);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.85rem;
+    color: var(--text-light);
+  }
+
+  .legend li { display: flex; align-items: center; gap: 0.4rem; }
+
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    background: #444;
+    flex: none;
+  }
+
+  .legend .amt { font-family: var(--mono); color: var(--text); }
+
+  /* ---------- table ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  thead th {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-light);
+    font-weight: 600;
+    border-bottom-width: 2px;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td.type { white-space: nowrap; }
+
+  .dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    margin-right: 0.45rem;
+    vertical-align: 0.05em;
+  }
+
+  tr.running td { background: rgba(255, 179, 0, 0.06); }
+  tr.running .dur { color: var(--accent); }
+
+  .empty { color: var(--text-light); font-style: italic; padding: 0.75rem 0.4rem; }
+
+  #btn-pip {
+    margin-left: auto;
+    align-self: center;
+    padding: 0.55rem 1.15rem;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+
+  .ghost {
+    appearance: none;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.7rem 1.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .ghost:hover:not(:disabled) { background: #3d3d3d; }
+  .ghost:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+  .ghost[hidden] { display: none; }
+
+  .ghost.accent { border-color: var(--accent); color: var(--accent); }
+  .ghost.accent:hover:not(:disabled) { background: var(--accent); color: #212121; }
+
+  /* ---------- about ---------- */
+  .about {
+    margin-top: 1.5rem;
+    padding: 1.1rem 1.2rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .about h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.01em;
+  }
+
+  .about p { margin: 0 0 0.6rem; }
+  .about p:last-child { margin-bottom: 0; }
+  .about h2 + p { margin-bottom: 0.9rem; }
+  .about h2:not(:first-child) { margin-top: 1.1rem; }
+  .about strong { font-weight: 600; }
+  .about .c-scaling { color: var(--scaling); }
+  .about .c-rads { color: var(--rads); }
+  .about .c-dentist { color: var(--dentist); }
+  .about .c-end { color: #e57373; }
+
+  /* ---------- appointment line ---------- */
+  .summary-field {
+    flex: 1 1 100%;
+    margin-top: 0.15rem;
+  }
+
+  .summary-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .summary-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding: 0.35rem 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    font-family: var(--mono);
+    font-size: clamp(0.95rem, 2.6vw, 1.15rem);
+    color: var(--text);
+    user-select: all;
+  }
+
+  .summary-text.empty { color: var(--text-light); font-style: italic; font-family: var(--sans); }
+
+  #btn-copy {
+    appearance: none;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0 1rem;
+    white-space: nowrap;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  #btn-copy:hover:not(:disabled) { background: #3d3d3d; }
+  #btn-copy:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+  #btn-copy:disabled { opacity: 0.4; cursor: not-allowed; }
+  #btn-copy[hidden] { display: none; }
+  #btn-copy.copied { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>
+    <span>Dental Hygiene Timer</span>
+    <button type="button" class="ghost" id="btn-pip" hidden>Pop out</button>
+  </h1>
+
+  <div class="controls">
+    <button type="button" id="btn-scaling" data-type="Scaling">Scaling</button>
+    <button type="button" id="btn-rads" data-type="Rads">Rads</button>
+    <button type="button" id="btn-dentist" data-type="Dentist">Dentist</button>
+    <button type="button" id="btn-end">End</button>
+  </div>
+
+  <div class="clockbar">
+    <div>
+      <span class="label">Appointment</span>
+      <span class="value appointment" id="appointment-span">—</span>
+    </div>
+    <div>
+      <span class="label">Current activity</span>
+      <span class="value" id="current-clock">—</span>
+    </div>
+    <div>
+      <span class="label">Units of scaling</span>
+      <span class="value small" id="units-value">—</span>
+    </div>
+    <div class="summary-field">
+      <span class="label">Notes</span>
+      <div class="summary-row">
+        <div class="summary-text empty" id="summary-text">—</div>
+        <button type="button" id="btn-copy" disabled>Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <section class="card pie-card" aria-labelledby="pie-heading">
+      <h2 id="pie-heading">Distribution</h2>
+      <div class="pie-wrap">
+        <div class="pie" id="pie" role="img" aria-label="Pie chart of interval types">
+          <div class="pie-center">
+            <span class="t" id="pie-total">00:00</span>
+            <span class="s">total</span>
+          </div>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </div>
+    </section>
+
+    <section class="card table-card" aria-labelledby="table-heading">
+      <h2 id="table-heading">Intervals</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Type</th>
+            <th scope="col" class="num">Start</th>
+            <th scope="col" class="num">Length</th>
+          </tr>
+        </thead>
+        <tbody id="interval-body"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="about" aria-labelledby="about-heading">
+    <h2 id="about-heading">What is this?</h2>
+    <p>A timer and units-of-scaling calculator for dental hygienists. It lets you record how long you spent on scaling, dentist exams, and taking x-rays, and gives you the units of scaling for billing.</p>
+    <h2 id="about-how-heading">How do I use it?</h2>
+    <p>Press <strong class="c-scaling">Scaling</strong>, <strong class="c-rads">Rads</strong>, or <strong class="c-dentist">Dentist</strong> when that activity starts. Each press ends the previous interval and starts a new one. Press <strong class="c-end">End</strong> when the appointment is done. The Notes line is for copying into your notes. <strong>Pop out</strong> keeps the timer visible while you use your practice management software.</p>
+    <h2 id="about-units-heading">How are units of scaling calculated?</h2>
+    <p>All scaling time adds up, then rounds up to the nearest 7.5 minutes. Each increment of 7.5 minutes is worth 0.5 units of scaling.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var UNIT_MS = 7.5 * 60 * 1000;
+  var COLORS = { Scaling: "#f06292", Rads: "#4fc3f7", Dentist: "#81c784" };
+  var EMPTY_COLOR = "#3a3a3a";
+
+  var el = {
+    appointment: document.getElementById("appointment-span"),
+    currentClock: document.getElementById("current-clock"),
+    pie: document.getElementById("pie"),
+    pieTotal: document.getElementById("pie-total"),
+    legend: document.getElementById("legend"),
+    body: document.getElementById("interval-body"),
+    units: document.getElementById("units-value"),
+    summaryText: document.getElementById("summary-text"),
+    copy: document.getElementById("btn-copy"),
+    pip: document.getElementById("btn-pip"),
+    end: document.getElementById("btn-end"),
+    typeButtons: Array.prototype.slice.call(document.querySelectorAll("[data-type]"))
+  };
+
+  var intervals = [];
+  var stopped = false;
+  var ticker = null;
+  var tickerHost = null;
+  var pipWindow = null;
+  var appRoot = document.querySelector(".wrap");
+  var homeParent = null;
+  var homeNext = null;
+
+  /* ---------- formatting ---------- */
+
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+  function fmtDuration(ms) {
+    ms = Math.max(0, ms);
+    var totalSec = Math.floor(ms / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    if (h > 0) return h + ":" + pad(m) + ":" + pad(s);
+    return pad(m) + ":" + pad(s);
+  }
+
+  function fmtClockTime(date) {
+    var h = date.getHours();
+    var suffix = h >= 12 ? "PM" : "AM";
+    h = h % 12;
+    if (h === 0) h = 12;
+    return h + ":" + pad(date.getMinutes()) + "\u00a0" + suffix;
+  }
+
+  // 12-hour clock time without an AM/PM suffix, e.g. "3:45".
+  function fmtShortClock(date) {
+    var h = date.getHours() % 12;
+    if (h === 0) h = 12;
+    return h + ":" + pad(date.getMinutes());
+  }
+
+  function fmtUnits(n) {
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  }
+
+  /* ---------- interval helpers ---------- */
+
+  function now() { return Date.now(); }
+
+  function intervalEnd(iv) {
+    return iv.end === null ? now() : iv.end;
+  }
+
+  function intervalLength(iv) {
+    return Math.max(0, intervalEnd(iv) - iv.start);
+  }
+
+  function runningInterval() {
+    for (var i = intervals.length - 1; i >= 0; i--) {
+      if (intervals[i].end === null) return intervals[i];
+    }
+    return null;
+  }
+
+  function totalElapsed() {
+    if (intervals.length === 0) return 0;
+    var last = intervals[intervals.length - 1];
+    return intervalEnd(last) - intervals[0].start;
+  }
+
+  function scalingUnits(ms) {
+    if (ms <= 0) return 0;
+    return Math.ceil(ms / UNIT_MS) * 0.5;
+  }
+
+  function totalUnits() {
+    var scalingMs = intervals.reduce(function (sum, iv) {
+      return iv.type === "Scaling" ? sum + intervalLength(iv) : sum;
+    }, 0);
+    return scalingUnits(scalingMs);
+  }
+
+  /* ---------- rendering ---------- */
+
+  function renderClocks() {
+    var elapsed = totalElapsed();
+    el.pieTotal.textContent = intervals.length ? fmtDuration(elapsed) : "00:00";
+
+    var cur = runningInterval();
+    el.currentClock.textContent = cur
+      ? cur.type + " (" + fmtDuration(intervalLength(cur)) + ")"
+      : "—";
+    el.currentClock.style.color = cur ? COLORS[cur.type] : "var(--text-light)";
+
+    if (intervals.length === 0) {
+      el.appointment.textContent = "—";
+      el.appointment.style.color = "var(--text-light)";
+    } else {
+      var start = intervals[0].start;
+      var end = intervalEnd(intervals[intervals.length - 1]);
+      el.appointment.textContent =
+        fmtClockTime(new Date(start)) + " - " +
+        fmtClockTime(new Date(end)) + " (" +
+        fmtDuration(end - start) + ")";
+      el.appointment.style.color = "var(--accent)";
+    }
+
+    var hasUnits = intervals.length > 0;
+    el.units.textContent = hasUnits ? fmtUnits(totalUnits()) : "—";
+    el.units.style.color = hasUnits ? "var(--accent)" : "var(--text-light)";
+  }
+
+  function renderTable() {
+    if (intervals.length === 0) {
+      el.body.innerHTML = '<tr><td class="empty" colspan="3">No intervals yet. Click a button to start.</td></tr>';
+      return;
+    }
+
+    var html = intervals.map(function (iv) {
+      var len = intervalLength(iv);
+      var running = iv.end === null;
+      return '<tr' + (running ? ' class="running"' : '') + '>' +
+        '<td class="type"><span class="dot" style="background:' + COLORS[iv.type] + '"></span>' +
+          iv.type + (running ? " · running" : "") + '</td>' +
+        '<td class="num">' + fmtClockTime(new Date(iv.start)) + '</td>' +
+        '<td class="num dur">' + fmtDuration(len) + '</td>' +
+      '</tr>';
+    }).join("");
+
+    el.body.innerHTML = html;
+  }
+
+  function renderPie() {
+    var totals = { Scaling: 0, Rads: 0, Dentist: 0 };
+    var sum = 0;
+    intervals.forEach(function (iv) {
+      var len = intervalLength(iv);
+      totals[iv.type] += len;
+      sum += len;
+    });
+
+    var stops = [];
+    if (sum <= 0) {
+      stops.push(EMPTY_COLOR + " 0% 100%");
+    } else {
+      var acc = 0;
+      ["Scaling", "Rads", "Dentist"].forEach(function (type) {
+        if (totals[type] <= 0) return;
+        var start = (acc / sum) * 100;
+        acc += totals[type];
+        var end = (acc / sum) * 100;
+        stops.push(COLORS[type] + " " + start + "% " + end + "%");
+      });
+    }
+    el.pie.style.background = "conic-gradient(" + stops.join(", ") + ")";
+    el.pie.setAttribute("aria-label", "Pie chart: " + describeTotals(totals, sum));
+
+    el.legend.innerHTML = ["Scaling", "Rads", "Dentist"].map(function (type) {
+      var pct = sum > 0 ? Math.round((totals[type] / sum) * 100) : 0;
+      return '<li><span class="swatch" style="background:' +
+        (totals[type] > 0 ? COLORS[type] : EMPTY_COLOR) + '"></span>' + type +
+        ' <span class="amt">' + fmtDuration(totals[type]) + '</span>' +
+        ' <span class="amt">(' + pct + '%)</span></li>';
+    }).join("");
+  }
+
+  function describeTotals(totals, sum) {
+    if (sum <= 0) return "no data";
+    return ["Scaling", "Rads", "Dentist"].map(function (type) {
+      return type + " " + fmtDuration(totals[type]);
+    }).join(", ");
+  }
+
+  function renderButtons() {
+    var running = runningInterval();
+    el.typeButtons.forEach(function (b) {
+      b.disabled = stopped;
+      b.classList.toggle("active", !!running && running.type === b.dataset.type);
+      b.setAttribute("aria-pressed", running && running.type === b.dataset.type ? "true" : "false");
+    });
+    el.end.disabled = !stopped && intervals.length === 0;
+    el.end.textContent = stopped ? "Reset" : "End";
+    el.end.classList.toggle("reset-mode", stopped);
+  }
+
+  function render() {
+    renderClocks();
+    renderTable();
+    renderPie();
+    renderButtons();
+    renderSummary();
+  }
+
+  /* ---------- appointment line ---------- */
+
+  // <start>|-<dentist+rads minutes>minDDS|<end>
+  function summaryLine() {
+    if (intervals.length === 0) return null;
+    var otherMs = intervals.reduce(function (sum, iv) {
+      return iv.type === "Rads" || iv.type === "Dentist" ? sum + intervalLength(iv) : sum;
+    }, 0);
+    var minutes = Math.round(otherMs / 60000);
+    var last = intervals[intervals.length - 1];
+    return fmtShortClock(new Date(intervals[0].start)) +
+      "|-" + minutes + "minDDS|" +
+      fmtShortClock(new Date(intervalEnd(last)));
+  }
+
+  function renderSummary() {
+    var line = summaryLine();
+    el.summaryText.textContent = line === null ? "—" : line;
+    el.summaryText.classList.toggle("empty", line === null);
+    el.copy.disabled = line === null;
+    el.copy.hidden = line === null;
+    if (line === null) resetCopyLabel();
+  }
+
+  var copyTimer = null;
+
+  function resetCopyLabel() {
+    window.clearTimeout(copyTimer);
+    copyTimer = null;
+    el.copy.textContent = "Copy";
+    el.copy.classList.remove("copied");
+  }
+
+  function copySummary() {
+    var line = summaryLine();
+    if (line === null) return;
+
+    // Use the document that owns the button: it is the floating window's
+    // document when popped out, and clipboard calls only work there.
+    var doc = el.copy.ownerDocument;
+    var view = doc.defaultView || window;
+
+    function onSuccess() {
+      window.clearTimeout(copyTimer);
+      el.copy.textContent = "Copied!";
+      el.copy.classList.add("copied");
+      copyTimer = window.setTimeout(resetCopyLabel, 1600);
+    }
+
+    if (view.navigator.clipboard && view.navigator.clipboard.writeText) {
+      view.navigator.clipboard.writeText(line).then(onSuccess, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+
+    function fallbackCopy() {
+      var ta = doc.createElement("textarea");
+      ta.value = line;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      doc.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = doc.execCommand("copy"); } catch (e) { ok = false; }
+      doc.body.removeChild(ta);
+      if (ok) onSuccess();
+    }
+  }
+
+  /* ---------- actions ---------- */
+
+  function startInterval(type) {
+    if (stopped) return;
+    var cur = runningInterval();
+    if (cur) cur.end = now();
+
+    intervals.push({ type: type, start: now(), end: null });
+    ensureTicker();
+    render();
+  }
+
+  function endSession() {
+    if (stopped) return;
+    var cur = runningInterval();
+    if (cur) cur.end = now();
+    stopped = true;
+    stopTicker();
+    render();
+  }
+
+  function reset() {
+    stopTicker();
+    intervals = [];
+    stopped = false;
+    render();
+  }
+
+  /* ---------- ticker ---------- */
+
+  function ensureTicker() {
+    // Tick inside the floating window when possible: the tab behind the
+    // practice software may be throttled, the floating window is not.
+    var host = pipWindow && !pipWindow.closed ? pipWindow : window;
+    if (ticker !== null && tickerHost === host) return;
+    if (ticker !== null) {
+      clearTicker();
+    }
+    tickerHost = host;
+    ticker = host.setInterval(function () {
+      if (!stopped) render();
+    }, 500);
+  }
+
+  function clearTicker() {
+    if (ticker !== null) {
+      try { tickerHost.clearInterval(ticker); } catch (e) { /* host is gone */ }
+      ticker = null;
+    }
+  }
+
+  function stopTicker() {
+    clearTicker();
+    tickerHost = null;
+  }
+
+  /* ---------- floating window (Document Picture-in-Picture) ---------- */
+
+  var PIP_CSS = [
+    "body.pip { padding: 0.7rem; font-size: 14px; }\n",
+    "body.pip .wrap { max-width: none; }\n",
+    "body.pip h1 { display: none; }\n",
+    "body.pip .clockbar { padding: 0.7rem 0.8rem; gap: 0.4rem 1rem; margin-bottom: 0.8rem; }\n",
+    "body.pip .clockbar .value { font-size: 1.05rem; }\n",
+    "body.pip .controls { gap: 0.4rem; margin-bottom: 0.8rem; }\n",
+    "body.pip .controls button { padding: 0.65rem 0.3rem; min-height: 2.9rem; font-size: 0.95rem; }\n",
+    "body.pip .panels { grid-template-columns: 1fr; gap: 0.8rem; }\n",
+    "body.pip .table-card { display: none; }\n",
+    "body.pip .pie-card { display: none; }\n",
+    "body.pip .card { padding: 0.75rem; }\n",
+    "body.pip .pie { width: 8.5rem; }\n",
+    "body.pip .summary-row { gap: 0.4rem; }\n",
+    "body.pip .summary-text { padding: 0.2rem 0; font-size: 0.95rem; }\n",
+    "body.pip .about { display: none; }\n",
+    "body.pip #btn-pip { display: none; }\n"
+  ].join("");
+
+  function pipSupported() {
+    return typeof window.documentPictureInPicture !== "undefined" &&
+      typeof window.documentPictureInPicture.requestWindow === "function";
+  }
+
+  function openPip() {
+    if (!pipSupported() || pipWindow) return;
+    window.documentPictureInPicture.requestWindow({ width: 400, height: 580 })
+      .then(function (pip) {
+        pipWindow = pip;
+        homeParent = appRoot.parentNode;
+        homeNext = appRoot.nextSibling;
+
+        var styles = document.querySelectorAll("style");
+        Array.prototype.forEach.call(styles, function (style) {
+          var clone = pip.document.createElement("style");
+          clone.textContent = style.textContent;
+          pip.document.head.appendChild(clone);
+        });
+
+        var extra = pip.document.createElement("style");
+        extra.textContent = PIP_CSS;
+        pip.document.head.appendChild(extra);
+        pip.document.title = "Dental Hygiene Timer";
+        pip.document.body.classList.add("pip");
+        pip.document.body.appendChild(appRoot);
+
+        el.pip.disabled = true;
+        if (!stopped && intervals.length) ensureTicker();
+        render();
+
+        pip.addEventListener("pagehide", function () {
+          if (pipWindow !== pip) return;
+          pipWindow = null;
+          if (homeNext && homeNext.parentNode === homeParent) {
+            homeParent.insertBefore(appRoot, homeNext);
+          } else {
+            homeParent.appendChild(appRoot);
+          }
+          el.pip.disabled = false;
+          if (!stopped && intervals.length) ensureTicker();
+          render();
+        });
+      })
+      .catch(function () {
+        pipWindow = null;
+        el.pip.disabled = false;
+      });
+  }
+
+  /* ---------- wiring ---------- */
+
+  el.typeButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      startInterval(btn.dataset.type);
+    });
+  });
+
+  el.end.addEventListener("click", function () {
+    if (stopped) reset();
+    else endSession();
+  });
+  el.copy.addEventListener("click", copySummary);
+  el.pip.addEventListener("click", openPip);
+
+  el.pip.hidden = !pipSupported();
+
+  render();
+})();
+</script>
+</body>
+</html>
